@@ -1,0 +1,10 @@
+datasets
+torch>=1.9.0
+torchvision>=0.10.0
+transformers>=4.20.0
+ftfy
+regex
+tqdm
+Pillow>=8.0.0
+numpy>=1.20.0
+git+https://github.com/openai/CLIP.git

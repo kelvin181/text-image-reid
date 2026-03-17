@@ -1,0 +1,48 @@
+import torch
+from torch import nn
+from transformers import BertModel, BertTokenizer
+
+
+class Bert(nn.Module):
+    def __init__(self):
+        super(Bert, self).__init__()
+        self.tokenizer = BertTokenizer.from_pretrained('bert-base-uncased')
+        self.textExtractor = BertModel.from_pretrained('bert-base-uncased')
+
+    def pre_process(self, texts):
+        tokens, segments, input_masks, text_length = [], [], [], []
+        for text in texts:
+            text = '[CLS] ' + text + ' [SEP]'
+            tokenized_text = self.tokenizer.tokenize(text)
+            indexed_tokens = self.tokenizer.convert_tokens_to_ids(tokenized_text)
+            if len(indexed_tokens) > 100:
+                indexed_tokens = indexed_tokens[:100]
+
+            tokens.append(indexed_tokens)
+            segments.append([0] * len(indexed_tokens))
+            input_masks.append([1] * len(indexed_tokens))
+        for j in range(len(tokens)):
+            padding = [0] * (100 - len(tokens[j]))
+            text_length.append(len(tokens[j]) + 3)
+            tokens[j] += padding
+            segments[j] += padding
+            input_masks[j] += padding
+        tokens = torch.tensor(tokens)
+        segments = torch.tensor(segments)
+        input_masks = torch.tensor(input_masks)
+        text_length = torch.tensor(text_length)
+
+        return tokens, segments, input_masks, text_length
+
+    def forward(self, tokens, segments, input_masks):
+        result = self.textExtractor(
+            tokens,
+            token_type_ids=segments,
+            attention_mask=input_masks,
+            output_attentions=True,
+        )
+        # result.last_hidden_state: [B, seq_len, 768]
+        # result.attentions: tuple of [B, num_heads, seq_len, seq_len] per layer
+        # Average over heads so model.py's att_scores[-1][:, 0, :] works as expected
+        att_scores = [a.mean(dim=1) for a in result.attentions]
+        return result.last_hidden_state, att_scores
